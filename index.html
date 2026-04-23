@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Writing Style Editor — Dr. Kim</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f5f7;
+      color: #2c2c2c;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: white;
+      padding: 20px 32px;
+    }
+    header h1 { font-size: 1.3rem; font-weight: 600; }
+    header p  { font-size: 0.82rem; opacity: 0.6; margin-top: 3px; }
+
+    .container {
+      max-width: 1100px;
+      margin: 32px auto;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .api-bar {
+      background: white;
+      border-radius: 10px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      flex-wrap: wrap;
+    }
+    .api-bar label { font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+    .api-bar input {
+      flex: 1;
+      min-width: 200px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      font-family: monospace;
+    }
+    .api-bar input:focus { outline: none; border-color: #1a1a2e; }
+    .api-note { font-size: 0.75rem; color: #888; }
+
+    .mode-bar {
+      display: flex;
+      gap: 10px;
+    }
+    .mode-btn {
+      flex: 1;
+      padding: 10px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      background: white;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .mode-btn:hover { border-color: #1a1a2e; }
+    .mode-btn.active { background: #1a1a2e; color: white; border-color: #1a1a2e; }
+    .mode-btn small { display: block; font-weight: 400; opacity: 0.75; margin-top: 2px; font-size: 0.75rem; }
+
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .panel {
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 12px 18px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-header span { font-size: 0.82rem; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 0.04em; }
+    .char-count { font-size: 0.78rem; color: #aaa; }
+
+    textarea {
+      flex: 1;
+      border: none;
+      resize: none;
+      padding: 18px;
+      font-size: 0.95rem;
+      line-height: 1.7;
+      min-height: 360px;
+      font-family: inherit;
+      color: #2c2c2c;
+      background: white;
+    }
+    textarea:focus { outline: none; }
+    #output-text { background: #fafffe; color: #1a1a2e; }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .btn-edit {
+      flex: 1;
+      background: #1a1a2e;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 13px 24px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-edit:hover { background: #2e2e50; }
+    .btn-edit:disabled { background: #aaa; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: white;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #444;
+      transition: all 0.15s;
+    }
+    .btn-secondary:hover { border-color: #1a1a2e; color: #1a1a2e; }
+
+    .status {
+      font-size: 0.85rem;
+      color: #888;
+      text-align: center;
+      min-height: 20px;
+    }
+    .status.error { color: #c0392b; }
+    .status.success { color: #27ae60; }
+
+    .spinner {
+      display: inline-block;
+      width: 13px; height: 13px;
+      border: 2px solid #ccc;
+      border-top-color: #1a1a2e;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 700px) {
+      .panels { grid-template-columns: 1fr; }
+      .mode-bar { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Writing Style Editor</h1>
+  <p>Edits your writing in your own voice — Dr. Jun Kim, Arcadia University</p>
+</header>
+
+<div class="container">
+
+  <div class="api-bar">
+    <label>Anthropic API Key</label>
+    <input type="password" id="api-key" placeholder="sk-ant-..." />
+    <span class="api-note">Saved in this browser only — never sent anywhere except Anthropic</span>
+  </div>
+
+  <div class="mode-bar">
+    <button class="mode-btn active" data-mode="grammar" onclick="setMode(this)">
+      Grammar Fix
+      <small>Fix errors, keep every word</small>
+    </button>
+    <button class="mode-btn" data-mode="both" onclick="setMode(this)">
+      Grammar + Style
+      <small>Fix errors and match your voice</small>
+    </button>
+    <button class="mode-btn" data-mode="style" onclick="setMode(this)">
+      Style Rewrite
+      <small>Rewrite fully in your voice</small>
+    </button>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="panel-header">
+        <span>Your Text</span>
+        <span class="char-count" id="char-count">0 characters</span>
+      </div>
+      <textarea id="input-text" placeholder="Paste your email, paper, or any writing here..."></textarea>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span>Edited Result</span>
+      </div>
+      <textarea id="output-text" readonly placeholder="Edited version will appear here..."></textarea>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn-secondary" onclick="clearAll()">Clear</button>
+    <button class="btn-edit" id="edit-btn" onclick="runEdit()">Edit My Writing</button>
+    <button class="btn-secondary" onclick="copyResult()">Copy Result</button>
+  </div>
+
+  <div class="status" id="status"></div>
+
+</div>
+
+<script>
+const STYLE_SAMPLE = `=== WRITING SAMPLE 1: MLS Card Collection Paper ===
+
+We examine the effect of card collection on player remuneration under the salary cap in MLS. The data contain 1489 observations of 731 players under contract between 2015 and 2019. The results reveal that yellow card was statistically significant and its impact was much stronger for the highest paid players than those with lower salaries. The effect of a red card on base salary was marginally significant for only the 25th quantile of salary distribution. We find that players who are aggressive enough without crossing the line to be sent off of the field receive comparatively higher salary.
+
+The major professional sports leagues in the United States are considered the highest professional competitions of team sports and the four leagues traditionally included in the definition, commonly referred to as the "Big Four," are National Football League (NFL), Major League Baseball (MLB), National Basketball Association (NBA), and National Hockey League (NHL). Although soccer is the world's most popular sport, it does not have the same following in the United States as it does in other countries. Over the past decade, however, the popularity of soccer has been increasing in the U.S. Not only is soccer growing as a whole, but Major League Soccer (MLS) has experienced a 27% rise in interest since 2012.
+
+The 2019 MLS salary cap for a 20-man roster was $4.24 million per team. Because the majority of other top tier soccer leagues have not implemented a salary cap, there is very little information on how a capped player's performance could affect their base salary. Professional sports labor markets have their own unique ownership structure, governance, strategic planning, and market demand. To better understand professional soccer labor market several studies have examined the relationship between salary and performance. A common finding from the previous research was that there exists a positive relationship between players' performance and the salaries they earn.
+
+MLS players should be knowledgeable about how the accumulation of yellow and red cards could affect their future salaries. In doing so, players can be better informed about how their individual statistics, as exhibited by position and receiving yellow and red cards, and team statistics, as exhibited by wins and losses, affects their following year's salary. The purpose of this study is to examine the effect of card collection on player remuneration under the salary cap in MLS.
+
+Economists have viewed professional sports labor markets as an exemplary laboratory to explore wage and salary determination due to the fact that salary information and performance statistics for each player are widely available and more accurate than microdata samples. The athletes' compensation under the salary cap in North American professional team sports gained increased attention in the last few decades. Unlike other European leagues, MLS remains relatively young and operates as a single corporation entity with top-down management structure. In addition, the league imposes a salary cap limiting the total player salary of each team, and it does not adopt a relegation format.
+
+All-Star team players were found to have a higher base salary than non-All-Star team players. Invitation to the All-Star team is the most influential determinant of MLS players' base salary. This could be due to the league's intent to grow the sport of soccer in North America. Top performing players are incentivized with more money to stay in the league and continue their success on the pitch.
+
+Our findings could be utilized to better inform MLS club managers. If the league expands and new teams are created, or a team is rebuilding due to player retirements, injuries or for other reasons, managers and talent seekers could use these statistics to acquire valuable players that fall within their budget. Moreover, when new players enter the league through the MLS SuperDraft, statistics from club or collegiate soccer about card collection, citizenship, position and age could help reveal the direction of players in terms of impact on the field and their salaries.
+
+This study is not without limitations. With the advancements in technology and its implementation in the MLS throughout the time span of 2015 through 2018, league rules were not consistent. We hope this study encourages continued research on the effect of team performance on individual players base salary under the new salary cap. Finally, further investigation is needed to fully understand the earnings of MLS players. Outside of their base salaries, players can earn bonuses and sign endorsement deals through well-known brands.
+
+=== WRITING SAMPLE 2: Dissertation — Mixed Emotions and Counterfactual Thinking in Sport Consumer Satisfaction ===
+
+Satisfaction is considered a key concept in understanding human behavior across a variety of disciplines. Economists and sociologists use satisfaction to explain the effectiveness of a marketing system and society's social well-being. According to Luo and Homburg (2007), both practitioners and academicians have recognized that consumer satisfaction results in consumer behavior patterns that positively influence business results. Consumer behavior researchers have identified customer satisfaction as a key predictor of positive word-of-mouth, loyalty, and repeat purchase. The importance of consumer satisfaction can be demonstrated by inclusion of its term in an explanation of the marketing concept where it is noted that "profits are generated through the satisfaction of consumer needs and wants" (Churchill & Surprenant, 1982, p. 491).
+
+There exists a number of consumer satisfaction studies containing theoretical discussions and empirical investigations testing the antecedents and consequences of satisfaction. Traditional consumer satisfaction research has not only emphasized the theory of expectancy disconfirmation as a dominant framework for explaining consumer satisfaction, but also proposed adding consumption emotions to this model.
+
+While much research has examined the relationship between satisfaction and consumer retention variables such as loyalty, and satisfaction and behavioral intentions, few studies have explored the determinants and consequences of sport consumer satisfaction. Madrigal's work (1995) testing a model of the affective and cognitive antecedents of sport consumer satisfaction with game consumption was one of the first studies to assess spectator satisfaction empirically. His model included variables comprising cognitive determinants (e.g., team identification, disconfirmation, quality of opponent) and affective determinants (e.g., basking in reflected glory, enjoyment), which had a direct impact on satisfaction.
+
+The use of the expectancy-disconfirmation framework in previous research, however, has limitations. First, athletic competitions have an objective outcome (i.e., win or loss) and a sport team's performance yields a clearly defined rank order, researchers have not considered what effect a loss would have on consumption emotions, satisfaction responses, and behavioral intentions. Second, sport consumer emotions have been assessed using recall measures after games. Larsen and McGraw (2011) pointed out that real-time based measures are likely to be more effective than recall-based measures because people can have difficulty remembering the emotions they experienced.
+
+Psychologists have found other ways in which the determinants of satisfaction are evaluated. People can be influenced by how actual outcomes compare to alternatives that "might have been." Thoughts of what might have been are central to human thinking and emotion. Such thoughts are called counterfactual thinking because such thoughts focus on events that, in actual fact, did not happen. According to Epstude and Roese (2008), counterfactual thinking is evaluative, which specifies imagined outcomes that are better or worse than factual circumstances.
+
+Counterfactual thinking is categorized based on its direction of comparison. This concept has been derived from the study of social comparison, which has long differentiated downward and upward comparisons, for example, comparisons of oneself to others who are either better off or worse off. Through counterfactual thinking people engage in comparisons of factual circumstances to alternatives that are evaluatively better or worse. A worse alternative is identified as downward counterfactual, whereas a better alternative is identified as upward counterfactual. In previous studies researchers have found that upward counterfactual comparisons tend to reduce satisfaction, whereas downward counterfactual comparisons enhance satisfaction.
+
+Studies of counterfactual thinking have been conducted in the domain of athletic competition, specifically the Olympic Games. For example, Olympic bronze medalists are more likely to be satisfied than silver medalists even though the silver medalists performed better than bronze medalists. The authors explained that silver medalists tend to engage in thoughts of what they were unsuccessful to accomplish than do bronze medalists. In sum, bronze medalists are more likely to focus on downward counterfactual thinking "at least I..." rather than upward counterfactual thinking "I almost..."
+
+The purpose of this study was fourfold. First, to explore whether conflicting game outcomes generate greater mixed emotions than straight game outcomes. Second, to test the reaction of a sport consumer contemplating different counterfactual alternatives that are affected by consumption emotions resulting from four different game outcomes. The third purpose was to investigate whether consideration of an upward counterfactual comparison reduces sport consumer satisfaction and whether consideration of a downward counterfactual comparison enhances sport consumer satisfaction. Finally, I sought to provide insight into the effects of counterfactual direction on sport consumer behavioral intentions.
+
+The significance of this research lies in understanding the relationship between consumption emotions and counterfactual thinking, as well as their relations to sport consumer satisfaction and behavioral intentions. Although mixed emotions and counterfactual thinking have been underexplored in sport consumer behavior research, these topics have received attention in other disciplines. Importantly, this study is a first attempt to provide theoretical frameworks and empirically investigate counterfactual thinking as a comparison standard in sport consumer satisfaction formation.
+
+The results of Study 1 provide information from which to assess the hypotheses. The highest level of positive emotion was reported from viewing a straight win game, whereas the highest level of negative emotion was reported from those viewing a straight loss. Importantly, sport consumers could experience positive and negative emotions concurrently while watching a conflicting game outcome such as disappointing win and relieving loss. Regarding the relationship between emotions and counterfactual directions, the results of Study 2 provide evidence that positive emotion is a strong antecedent to downward counterfactual thinking, and negative emotion is a significant predictor of upward counterfactual thinking.
+
+The results of Study 3 provide evidence that sport consumers who generated downward counterfactual thinking had a significantly higher level of satisfaction than those who generated upward counterfactual thinking. We may infer from these results that sport consumers who engaged in "what might have been worse" mental simulation of alternative possible outcomes were satisfied to a greater extent with team performance than those who engaged in "what might have been better" mental simulation.
+
+This study is a first attempt to empirically test and conceptualize counterfactual thinking as an alternative comparison standard in sport consumer satisfaction formation. The study contributes to the literature on sport consumer satisfaction by examining how sport consumers use a "what might have been" heuristic in the formation of satisfaction. From a broader perspective, this study adds to a growing interest in experiences of emotional ambivalence in the spectator sports setting and what impact such experience might have on counterfactual thinking.
+
+This dissertation is constrained by several limitations. The first limitation of this study is that the emotion process in consumer satisfaction response is subject to change in accordance with population and service and product categories. This study represents an initial effort to empirically test the impact of mixed emotions on counterfactual thinking in the spectator sport setting. Thus, additional effort should be made to test how mixed emotions and counterfactual thinking influence consumer satisfaction in other settings. The second limitation to consider is the issue of moderating effects. Further research could provide a deeper understanding of how these variables and satisfaction impact on behavioral intentions across a variety of conditions.
+
+While numerous alternative comparison standards in determining consumer satisfaction have been developed, expectancy-disconfirmation is considered a dominant theoretical framework in consumer satisfaction studies. With expectancy-disconfirmation theory, outcomes have been simply framed as a win or loss. Sport consumers, however, may not recognize game results as a simple win or loss. Sport consumers have affective reaction to the performance of teams or athletes, and then typically evaluate their game experience. Assume the team an individual supports won, but the consumer believes the team should have played better, and as a result has some level of disappointment with the game. In contrast, assume the team an individual supports lost, but the consumer recognized the game could have been worse. Expectancy-disconfirmation theory does not allow researchers to fully assess the potential complexity of satisfaction and dissatisfaction under these conditions.
+
+Research on dialectical thinking, defined as the tolerance of ambivalent beliefs, has been conducted in both psychology and consumer behavior. The common findings from the previous studies are that individuals with higher levels of dialectical thinking tend to experience mixed emotions in both positive and negative events, and they have favorable attitudes toward ambivalent information. As a result, examining the interaction effects of dialectical thinking in the link between mixed emotions and counterfactual direction is essential because it provides a sense of whether the associations between mixed emotions and counterfactual direction are stronger or weaker for some people than for others.`;
+
+let currentMode = "grammar";
+
+const savedKey = localStorage.getItem("dr_kim_api_key");
+if (savedKey) document.getElementById("api-key").value = savedKey;
+
+document.getElementById("api-key").addEventListener("input", () => {
+  localStorage.setItem("dr_kim_api_key", document.getElementById("api-key").value);
+});
+
+document.getElementById("input-text").addEventListener("input", () => {
+  const len = document.getElementById("input-text").value.length;
+  document.getElementById("char-count").textContent = len.toLocaleString() + " characters";
+});
+
+function setMode(btn) {
+  document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  currentMode = btn.dataset.mode;
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById("status");
+  el.className = "status " + (type || "");
+  el.innerHTML = msg;
+}
+
+async function runEdit() {
+  const text = document.getElementById("input-text").value.trim();
+  const apiKey = document.getElementById("api-key").value.trim();
+
+  if (!text)   { setStatus("Please paste some text first.", "error"); return; }
+  if (!apiKey) { setStatus("Please enter your Anthropic API key.", "error"); return; }
+
+  let instruction = "";
+  if (currentMode === "grammar") {
+    instruction = "Fix only grammar, punctuation, and sentence structure. Do NOT remove, rewrite, or reorder any of the user's words or sentences. Keep every phrase exactly as written — only correct errors.";
+  } else if (currentMode === "style") {
+    instruction = "Rewrite this text to match the writing style of the samples provided. Preserve all the original meaning and content, but adjust vocabulary, sentence rhythm, tone, and structure to match the author's voice.";
+  } else {
+    instruction = "Fix grammar, punctuation, and sentence structure AND align the tone and rhythm with the writing style samples. Do not remove any content — preserve every idea and sentence, just improve grammar and match the voice.";
+  }
+
+  const prompt = `You are editing the writing of Jun Kim, a sport management professor at Arcadia University.
+
+Below are two writing samples from Jun Kim's own published work — his dissertation and a journal article. Study both carefully to understand his sentence rhythm, vocabulary, argumentation style, paragraph structure, hedging patterns, and voice before editing.
+
+<writing_style>
+${STYLE_SAMPLE}
+</writing_style>
+
+Now edit the following text according to this instruction:
+${instruction}
+
+Text to edit:
+<text>
+${text}
+</text>
+
+Return ONLY the edited text. No explanations, no comments, no labels.`;
+
+  const btn = document.getElementById("edit-btn");
+  btn.disabled = true;
+  document.getElementById("output-text").value = "";
+  setStatus('<span class="spinner"></span>Editing using your writing style...');
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 2048,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      const msg = data?.error?.message || "API error.";
+      setStatus(msg, "error");
+    } else {
+      document.getElementById("output-text").value = data.content[0].text.trim();
+      setStatus("Done.", "success");
+    }
+  } catch (e) {
+    setStatus("Network error: " + e.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function copyResult() {
+  const val = document.getElementById("output-text").value;
+  if (!val) { setStatus("Nothing to copy yet.", "error"); return; }
+  navigator.clipboard.writeText(val).then(() => setStatus("Copied to clipboard.", "success"));
+}
+
+function clearAll() {
+  document.getElementById("input-text").value = "";
+  document.getElementById("output-text").value = "";
+  document.getElementById("char-count").textContent = "0 characters";
+  setStatus("");
+}
+</script>
+</body>
+</html>
