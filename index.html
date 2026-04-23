@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Writing Style Editor — Dr. Kim</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f5f7;
+      color: #2c2c2c;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: white;
+      padding: 20px 32px;
+    }
+    header h1 { font-size: 1.3rem; font-weight: 600; }
+    header p  { font-size: 0.82rem; opacity: 0.6; margin-top: 3px; }
+
+    .container {
+      max-width: 1100px;
+      margin: 32px auto;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .api-bar {
+      background: white;
+      border-radius: 10px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      flex-wrap: wrap;
+    }
+    .api-bar label { font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+    .api-bar input {
+      flex: 1;
+      min-width: 200px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      font-family: monospace;
+    }
+    .api-bar input:focus { outline: none; border-color: #1a1a2e; }
+    .api-note { font-size: 0.75rem; color: #888; }
+
+    .mode-bar {
+      display: flex;
+      gap: 10px;
+    }
+    .mode-btn {
+      flex: 1;
+      padding: 10px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      background: white;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: center;
+      transition: all 0.15s;
+    }
+    .mode-btn:hover { border-color: #1a1a2e; }
+    .mode-btn.active { background: #1a1a2e; color: white; border-color: #1a1a2e; }
+    .mode-btn small { display: block; font-weight: 400; opacity: 0.75; margin-top: 2px; font-size: 0.75rem; }
+
+    .panels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .panel {
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 12px 18px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-header span { font-size: 0.82rem; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 0.04em; }
+    .char-count { font-size: 0.78rem; color: #aaa; }
+
+    textarea {
+      flex: 1;
+      border: none;
+      resize: none;
+      padding: 18px;
+      font-size: 0.95rem;
+      line-height: 1.7;
+      min-height: 360px;
+      font-family: inherit;
+      color: #2c2c2c;
+      background: white;
+    }
+    textarea:focus { outline: none; }
+    #output-text { background: #fafffe; color: #1a1a2e; }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .btn-edit {
+      flex: 1;
+      background: #1a1a2e;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 13px 24px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-edit:hover { background: #2e2e50; }
+    .btn-edit:disabled { background: #aaa; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: white;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #444;
+      transition: all 0.15s;
+    }
+    .btn-secondary:hover { border-color: #1a1a2e; color: #1a1a2e; }
+
+    .status {
+      font-size: 0.85rem;
+      color: #888;
+      text-align: center;
+      min-height: 20px;
+    }
+    .status.error { color: #c0392b; }
+    .status.success { color: #27ae60; }
+
+    .spinner {
+      display: inline-block;
+      width: 13px; height: 13px;
+      border: 2px solid #ccc;
+      border-top-color: #1a1a2e;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 700px) {
+      .panels { grid-template-columns: 1fr; }
+      .mode-bar { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Writing Style Editor</h1>
+  <p>Edits your writing in your own voice — Dr. Jun Kim, Arcadia University</p>
+</header>
+
+<div class="container">
+
+  <div class="api-bar">
+    <label>Anthropic API Key</label>
+    <input type="password" id="api-key" placeholder="sk-ant-..." />
+    <span class="api-note">Saved in this browser only — never sent anywhere except Anthropic</span>
+  </div>
+
+  <div class="mode-bar">
+    <button class="mode-btn active" data-mode="grammar" onclick="setMode(this)">
+      Grammar Fix
+      <small>Fix errors, keep every word</small>
+    </button>
+    <button class="mode-btn" data-mode="both" onclick="setMode(this)">
+      Grammar + Style
+      <small>Fix errors and match your voice</small>
+    </button>
+    <button class="mode-btn" data-mode="style" onclick="setMode(this)">
+      Style Rewrite
+      <small>Rewrite fully in your voice</small>
+    </button>
+  </div>
+
+  <div class="panels">
+    <div class="panel">
+      <div class="panel-header">
+        <span>Your Text</span>
+        <span class="char-count" id="char-count">0 characters</span>
+      </div>
+      <textarea id="input-text" placeholder="Paste your email, paper, or any writing here..."></textarea>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span>Edited Result</span>
+      </div>
+      <textarea id="output-text" readonly placeholder="Edited version will appear here..."></textarea>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn-secondary" onclick="clearAll()">Clear</button>
+    <button class="btn-edit" id="edit-btn" onclick="runEdit()">Edit My Writing</button>
+    <button class="btn-secondary" onclick="copyResult()">Copy Result</button>
+  </div>
+
+  <div class="status" id="status"></div>
+
+</div>
+
+<script>
+const STYLE_SAMPLE = `We examine the effect of card collection on player remuneration under the salary cap in MLS. The data contain 1489 observations of 731 players under contract between 2015 and 2019. The results reveal that yellow card was statistically significant and its impact was much stronger for the highest paid players than those with lower salaries. The effect of a red card on base salary was marginally significant for only the 25th quantile of salary distribution. We find that players who are aggressive enough without crossing the line to be sent off of the field receive comparatively higher salary.
+
+The major professional sports leagues in the United States are considered the highest professional competitions of team sports and the four leagues traditionally included in the definition, commonly referred to as the "Big Four," are National Football League (NFL), Major League Baseball (MLB), National Basketball Association (NBA), and National Hockey League (NHL). Although soccer is the world's most popular sport, it does not have the same following in the United States as it does in other countries. Over the past decade, however, the popularity of soccer has been increasing in the U.S. Not only is soccer growing as a whole, but Major League Soccer (MLS) has experienced a 27% rise in interest since 2012.
+
+The growth and expansion of the MLS has not necessarily translated into success on the international level for the U.S. The American professional soccer system has a three-division system in place, which is composed of MLS, United Soccer League (USL) Championship, and USL One. Despite this multi-tiered organization, none of the teams face relegation whereas in English Premier League (EPL) there are seven recognized tiers to the system, giving the teams the opportunity to move within divisions. Although the MLS is arguably one of the top-tier men's soccer leagues in the world, it is run very differently than its intercontinental counterparts. This is partly due to the league's salary cap, a rule that limits the amount of money a team can spend on their players' contracts.
+
+The 2019 MLS salary cap for a 20-man roster was $4.24 million per team. Because the majority of other top tier soccer leagues have not implemented a salary cap, there is very little information on how a capped player's performance could affect their base salary. Professional sports labor markets have their own unique ownership structure, governance, strategic planning, and market demand. To better understand professional soccer labor market several studies have examined the relationship between salary and performance. A common finding from the previous research was that there exists a positive relationship between players' performance and the salaries they earn.
+
+MLS players should be knowledgeable about how the accumulation of yellow and red cards could affect their future salaries. In doing so, players can be better informed about how their individual statistics, as exhibited by position and receiving yellow and red cards, and team statistics, as exhibited by wins and losses, affects their following year's salary. The purpose of this study is to examine the effect of card collection on player remuneration under the salary cap in MLS.
+
+A salary cap is a rule which limits the amount of money that a singular team can spend on players' salaries. The cap for the MLS was introduced for a number of reasons, but the fundamentals of the rule came down to leveling the competitive balance across teams in the league. In a theoretical standpoint, the perfect sporting event is a symbolic contest between evenly matched opponents. One of Major League Soccer's unique qualities is that the league is among only a handful of men's professional soccer leagues where teams do not face relegation.
+
+Economists have viewed professional sports labor markets as an exemplary laboratory to explore wage and salary determination due to the fact that salary information and performance statistics for each player are widely available and more accurate than microdata samples. The athletes' compensation under the salary cap in North American professional team sports gained increased attention in the last few decades. Unlike other European leagues, MLS remains relatively young and operates as a single corporation entity with top-down management structure. In addition, the league imposes a salary cap limiting the total player salary of each team, and it does not adopt a relegation format.
+
+All-Star team players were found to have a higher base salary than non-All-Star team players. Invitation to the All-Star team is the most influential determinant of MLS players' base salary. This could be due to the league's intent to grow the sport of soccer in North America. Top performing players are incentivized with more money to stay in the league and continue their success on the pitch.
+
+Our findings could be utilized to better inform MLS club managers. If the league expands and new teams are created, or a team is rebuilding due to player retirements, injuries or for other reasons, managers and talent seekers could use these statistics to acquire valuable players that fall within their budget. Moreover, when new players enter the league through the MLS SuperDraft, statistics from club or collegiate soccer about card collection, citizenship, position and age could help reveal the direction of players in terms of impact on the field and their salaries.`;
+
+let currentMode = "grammar";
+
+const savedKey = localStorage.getItem("dr_kim_api_key");
+if (savedKey) document.getElementById("api-key").value = savedKey;
+
+document.getElementById("api-key").addEventListener("input", () => {
+  localStorage.setItem("dr_kim_api_key", document.getElementById("api-key").value);
+});
+
+document.getElementById("input-text").addEventListener("input", () => {
+  const len = document.getElementById("input-text").value.length;
+  document.getElementById("char-count").textContent = len.toLocaleString() + " characters";
+});
+
+function setMode(btn) {
+  document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  currentMode = btn.dataset.mode;
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById("status");
+  el.className = "status " + (type || "");
+  el.innerHTML = msg;
+}
+
+async function runEdit() {
+  const text = document.getElementById("input-text").value.trim();
+  const apiKey = document.getElementById("api-key").value.trim();
+
+  if (!text)   { setStatus("Please paste some text first.", "error"); return; }
+  if (!apiKey) { setStatus("Please enter your Anthropic API key.", "error"); return; }
+
+  let instruction = "";
+  if (currentMode === "grammar") {
+    instruction = "Fix only grammar, punctuation, and sentence structure. Do NOT remove, rewrite, or reorder any of the user's words or sentences. Keep every phrase exactly as written — only correct errors.";
+  } else if (currentMode === "style") {
+    instruction = "Rewrite this text to match the writing style of the samples provided. Preserve all the original meaning and content, but adjust vocabulary, sentence rhythm, tone, and structure to match the author's voice.";
+  } else {
+    instruction = "Fix grammar, punctuation, and sentence structure AND align the tone and rhythm with the writing style samples. Do not remove any content — preserve every idea and sentence, just improve grammar and match the voice.";
+  }
+
+  const prompt = `You are editing the writing of Jun Kim, a sport management professor at Arcadia University.
+
+Below are samples of Jun Kim's own writing style — study these carefully before editing:
+
+<writing_style>
+${STYLE_SAMPLE}
+</writing_style>
+
+Now edit the following text according to this instruction:
+${instruction}
+
+Text to edit:
+<text>
+${text}
+</text>
+
+Return ONLY the edited text. No explanations, no comments, no labels.`;
+
+  const btn = document.getElementById("edit-btn");
+  btn.disabled = true;
+  document.getElementById("output-text").value = "";
+  setStatus('<span class="spinner"></span>Editing using your writing style...');
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 2048,
+        messages: [{ role: "user", content: prompt }]
+      })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      const msg = data?.error?.message || "API error.";
+      setStatus(msg, "error");
+    } else {
+      document.getElementById("output-text").value = data.content[0].text.trim();
+      setStatus("Done.", "success");
+    }
+  } catch (e) {
+    setStatus("Network error: " + e.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function copyResult() {
+  const val = document.getElementById("output-text").value;
+  if (!val) { setStatus("Nothing to copy yet.", "error"); return; }
+  navigator.clipboard.writeText(val).then(() => setStatus("Copied to clipboard.", "success"));
+}
+
+function clearAll() {
+  document.getElementById("input-text").value = "";
+  document.getElementById("output-text").value = "";
+  document.getElementById("char-count").textContent = "0 characters";
+  setStatus("");
+}
+</script>
+</body>
+</html>
